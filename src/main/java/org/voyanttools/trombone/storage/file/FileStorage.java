@@ -79,7 +79,7 @@ public class FileStorage implements Storage {
 	/**
 	 * the actual base directory used for storage
 	 */
-	public File storageLocation;
+	private File storageLocation;
 	
 	/**
 	 * the handler for InputSource operations
@@ -274,6 +274,10 @@ public class FileStorage implements Storage {
 			return new File(storageLocation,"object-storage");
 		}
 	}
+
+	public File getStorageLocation() {
+		return storageLocation;
+	}
 	
 	public File getResourceFile(String id, Location location) {
 		id = new File(id).getName(); // make sure we're not doing any directory traversal
@@ -408,11 +412,6 @@ public class FileStorage implements Storage {
 	@Override
 	public NlpFactory getNlpAnnotatorFactory() {
 		return nlpAnnotatorFactory;
-	}
-	
-	public File getLocalSourcesDirectory() {
-		File rootData = storageLocation.getParentFile();
-		return new File(rootData, "trombone-local-sources");
 	}
 
 	public File getLocalResourcesDirectory() {

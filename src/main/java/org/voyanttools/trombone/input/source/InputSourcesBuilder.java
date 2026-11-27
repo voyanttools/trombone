@@ -25,6 +25,11 @@ import java.io.File;
 import java.io.IOException;
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.security.AccessController;
+import java.security.PrivilegedAction;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -32,6 +37,7 @@ import java.util.List;
 import org.voyanttools.trombone.model.DocumentFormat;
 import org.voyanttools.trombone.storage.Storage;
 import org.voyanttools.trombone.storage.file.FileStorage;
+import org.voyanttools.trombone.storage.memory.MemoryStorage;
 import org.voyanttools.trombone.util.FlexibleParameters;
 
 /**
@@ -64,24 +70,16 @@ public class InputSourcesBuilder {
 	}
 	
 	private List<InputSource> getInputSources(Storage storage, FlexibleParameters params) throws IOException {
-		File localFileSource = null;
-		if (storage instanceof FileStorage && params.containsKey("localSource")) {
-			String name = new File(params.getParameterValue("localSource")).getName();
-			if (name.isEmpty()==false && name.contains("/")==false && name.contains(".")==false) {
-				File sources = ((FileStorage) storage).getLocalSourcesDirectory();
-				localFileSource = new File(sources, new File(name).getName());
-				if (localFileSource.exists()==false) {localFileSource=null;}
-			}
-		}
 		List<InputSource> inputSources = new ArrayList<InputSource>();
 		for (String file : params.getParameterValues("file")) {
-			inputSources.addAll(getInputSources(new File(file)));
+			inputSources.addAll(getInputSources(storage, new File(file)));
 		}
 
 		for (String file : params.getParameterValues("upload")) {
 			File f = new File(file);
-			InputSource inputSource = new FileInputSource(f);
-			inputSource.getMetadata().setLocation(f.getName());
+			File safeFile = resolveSafeFile(getTemporaryUploadsPath(), f.getCanonicalPath());
+			InputSource inputSource = new FileInputSource(safeFile);
+			inputSource.getMetadata().setLocation(safeFile.getName());
 			inputSources.add(inputSource);
 		}
 		
@@ -96,23 +94,6 @@ public class InputSourcesBuilder {
 			}
 			catch (URISyntaxException e) {
 				throw new IllegalArgumentException("The URI provided by the parameters has a problem: "+uriString, e);
-			}
-			if (localFileSource!=null) { // check for a local source
-				String path = uri.getPath(); // look at the provided URL
-				if (path.contains("..")==false) {
-					String name = localFileSource.getName(); // consider only the path
-					String dirname = "/"+name+"/";
-					// find the starting point: after the local source directory name, if there, or the last portion if not
-					int start = path.contains(dirname) ? path.lastIndexOf(dirname)+dirname.length()-1 :  path.lastIndexOf("/");
-					String file = path.substring(start+1); // grab path
-					if (file.isEmpty()==false) { // make sure we have value
-						File localFile = new File(localFileSource, file); // construct a file
-						if (localFile.exists()) { // we have a match!
-							inputSources.addAll(getInputSources(localFile));
-							continue; // don't add URI too
-						}
-					}
-				}
 			}
 			inputSources.add(new UriInputSource(uri));
 		}
@@ -137,21 +118,59 @@ public class InputSourcesBuilder {
 		return inputSources;
 	}
 	
-	private List<InputSource> getInputSources(File file) throws IOException {
+	private List<InputSource> getInputSources(Storage storage, File file) throws IOException {
 		List<InputSource> inputSources = new ArrayList<InputSource>();
 		// directories don't get cached, so handle them differently
 		if (file.isDirectory()) {
 			final File[] files = file.listFiles();
 			Arrays.sort(files); // make sure files are in sorted order
 			for (File f : files) {
-				inputSources.addAll(getInputSources(f));
+				inputSources.addAll(getInputSources(storage, f));
 			}
-		} else {
-			if (DocumentFormat.isSkippable(file)==false) {
-				inputSources.add(new FileInputSource(file));
-			}
+		} else if (DocumentFormat.isSkippable(file)==false) {
+			File safeFile = resolveSafeFile(storage, file);
+			inputSources.add(new FileInputSource(safeFile));
 		}
 		return inputSources;
 		
+	}
+
+	public static File resolveSafeFile(Storage storage, File untrustedFile) throws IOException {
+		if (storage instanceof FileStorage) {
+			Path baseDir = ((FileStorage)storage).getStorageLocation().toPath();
+			return resolveSafeFile(baseDir, untrustedFile.getCanonicalPath());
+		} else if (storage instanceof MemoryStorage) {
+			return untrustedFile;
+		} else {
+			throw new IllegalArgumentException("Unrecognized storage type");
+		}
+	}
+
+	public static File resolveSafeFile(Path baseDir, String untrustedPath) throws IOException {
+		if (baseDir == null || untrustedPath == null || untrustedPath.isBlank()) {
+			throw new IllegalArgumentException("Invalid base directory or file path.");
+		}
+
+		Path basePath = baseDir.toRealPath();
+
+		Path targetPath = basePath.resolve(untrustedPath.replace('\\', '/')).normalize();
+
+		if (!targetPath.startsWith(basePath)) {
+			throw new SecurityException("Path traversal attempt detected.");
+		}
+
+		if (Files.exists(targetPath)) {
+			Path realTargetPath = targetPath.toRealPath();
+			if (!realTargetPath.startsWith(basePath)) {
+				throw new SecurityException("Symlink traversal attempt detected.");
+			}
+		}
+
+		return targetPath.toFile();
+	}
+
+	public static Path getTemporaryUploadsPath() {
+		String tmpDir = System.getProperty("java.io.tmpdir");
+		return Paths.get(tmpDir, "tmp.voyant.uploads");
 	}
 }
