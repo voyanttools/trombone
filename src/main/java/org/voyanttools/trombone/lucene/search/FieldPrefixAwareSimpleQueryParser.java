@@ -40,7 +40,7 @@ public class FieldPrefixAwareSimpleQueryParser extends SimpleQueryParser {
 	private static String PREFIX_SEPARATOR = ":";
 	private static Pattern RANGE_PATTERN = Pattern.compile("^\\[([\\p{L}0-9]+)-([\\p{L}0-9]+)\\]$");
 	private static Pattern REGEX_PATTERN = Pattern.compile("[\\[\\]\\?.]");
-	private static Pattern LETTER_NUMBER = Pattern.compile("[\\p{L}\\p{N}]");
+	private static Pattern LETTER_NUMBER_EMOJI = Pattern.compile("[\\p{L}\\p{N}[\\p{IsEmoji}&&[^#*]]]");
 	protected static TokenType DEFAULT_TOKENTYPE = TokenType.lexical;
 	protected IndexSearcher searcher;
 	protected String defaultPrefix;
@@ -228,7 +228,7 @@ public class FieldPrefixAwareSimpleQueryParser extends SimpleQueryParser {
 	}
 	
 	protected boolean containsAlphaNumeric(String string) {
-		return LETTER_NUMBER.matcher(string).find();
+		return LETTER_NUMBER_EMOJI.matcher(string).find();
 	}
 
 }

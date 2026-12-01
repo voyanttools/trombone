@@ -39,6 +39,7 @@ public class DocumentTermsTest {
 		parameters = new FlexibleParameters();
 		parameters.addParameter("string",  "It was a dark and stormy night.");
 		parameters.addParameter("string", "It was the best of times it was the worst of times.");
+		parameters.addParameter("string", "It was the best 😎  of times 🕜🕜  it was the worst of times 🕜.");
 		parameters.addParameter("tool", "StepEnabledIndexedCorpusCreator");
 		parameters.addParameter("noCache", 1);
 
@@ -51,7 +52,7 @@ public class DocumentTermsTest {
 		DocumentTerms documentTermsTool = new DocumentTerms(storage, parameters);
 		documentTermsTool.run();
 		List<DocumentTerm> documentTerms = documentTermsTool.getDocumentTerms();
-		assertEquals(14, documentTerms.size());
+		assertEquals(23, documentTerms.size());
 		
 		parameters.setParameter("docIndex", 0);
 		documentTermsTool = new DocumentTerms(storage, parameters);
@@ -64,13 +65,27 @@ public class DocumentTermsTest {
 		documentTermsTool.run();
 		documentTerms = documentTermsTool.getDocumentTerms();
 		assertEquals(1, documentTerms.size());
-		parameters.setParameter("query", "it");
 		
+		parameters.setParameter("query", "it");
 		parameters.removeParameter("docIndex");
 		documentTermsTool = new DocumentTerms(storage, parameters);
 		documentTermsTool.run();
 		documentTerms = documentTermsTool.getDocumentTerms();
-		assertEquals(2, documentTerms.size());
+		assertEquals(3, documentTerms.size());
+
+		parameters.setParameter("query", "😎");
+		documentTermsTool = new DocumentTerms(storage, parameters);
+		documentTermsTool.run();
+		documentTerms = documentTermsTool.getDocumentTerms();
+		assertEquals(1, documentTerms.size());
+
+		parameters.setParameter("query", "🕜");
+		documentTermsTool = new DocumentTerms(storage, parameters);
+		documentTermsTool.run();
+		documentTerms = documentTermsTool.getDocumentTerms();
+		assertEquals(1, documentTerms.size());
+		DocumentTerm documentTerm = documentTerms.get(0);
+		assertEquals(3, documentTerm.getRawFrequency());
 		
 		storage.destroy();
 	}

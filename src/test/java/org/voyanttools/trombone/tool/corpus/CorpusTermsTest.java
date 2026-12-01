@@ -25,6 +25,8 @@ public class CorpusTermsTest {
 		for (Storage storage : TestHelper.getDefaultTestStorages()) {
 			System.out.println("Testing with "+storage.getClass().getSimpleName()+": "+storage.getLuceneManager().getClass().getSimpleName());
 			testLexical(storage);
+			testEmojis(storage);
+			storage.destroy();
 		}
 	}
 
@@ -65,7 +67,6 @@ public class CorpusTermsTest {
 		
 		parameters = new FlexibleParameters();
 		parameters.setParameter("corpus", keepCorpusId);
-		parameters.setParameter("tool", "CorpusTermFrequencies");
 		
 		CorpusTerm corpusTerm;
 		CorpusTerms corpusTermFrequencies;
@@ -476,9 +477,48 @@ public class CorpusTermsTest {
 		assertEquals(3, corpusTerms.get(0).getRawFrequency()); // and
 		assertEquals("stormy", corpusTerms.get(1).getTerm()); // it
 		assertEquals(1, corpusTerms.get(1).getRawFrequency()); // and
+	}
+
+	public void testEmojis(Storage storage) throws IOException {
+		FlexibleParameters parameters = new FlexibleParameters();
+		parameters.addParameter("string", "It was a dark 🖤 and stormy night. 🎇 🌚🌚🌚");
+		parameters.addParameter("tool", "StepEnabledIndexedCorpusCreator");
+		parameters.addParameter("noCache", 1);
+		RealCorpusCreator creator = new RealCorpusCreator(storage, parameters);
+		creator.run();
+		String keepCorpusId = creator.getStoredId();
+
+		CorpusTerm corpusTerm;
+		CorpusTerms corpusTermFrequencies;
+		List<CorpusTerm> corpusTerms;
 		
-		storage.destroy();
-		
+		parameters = new FlexibleParameters();
+		parameters.setParameter("corpus", keepCorpusId);
+		parameters.setParameter("query", "🖤");
+		corpusTermFrequencies = new CorpusTerms(storage, parameters);
+		corpusTermFrequencies.run();
+		corpusTerms = corpusTermFrequencies.getCorpusTerms();
+		assertEquals(1, corpusTerms.size());
+		corpusTerm = corpusTerms.get(0);
+		assertEquals("🖤", corpusTerm.getTerm());
+
+		parameters.setParameter("query", "❤️");
+		corpusTermFrequencies = new CorpusTerms(storage, parameters);
+		corpusTermFrequencies.run();
+		corpusTerms = corpusTermFrequencies.getCorpusTerms();
+		assertEquals(1, corpusTerms.size());
+		corpusTerm = corpusTerms.get(0);
+		assertEquals("❤️", corpusTerm.getTerm());
+		assertEquals(0, corpusTerm.getRawFrequency());
+
+		parameters.setParameter("query", "🌚");
+		corpusTermFrequencies = new CorpusTerms(storage, parameters);
+		corpusTermFrequencies.run();
+		corpusTerms = corpusTermFrequencies.getCorpusTerms();
+		assertEquals(1, corpusTerms.size());
+		corpusTerm = corpusTerms.get(0);
+		assertEquals("🌚", corpusTerm.getTerm());
+		assertEquals(3, corpusTerm.getRawFrequency());
 	}
 	
 	// FIXME @Test
