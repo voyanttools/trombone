@@ -75,9 +75,11 @@ public class TikaExtractor implements Extractor {
 		context.set(Parser.class, parser);
 		context.set(HtmlMapper.class, new CustomHtmlMapper());
 
+		Icu4jEncodingDetector icuDetector = new Icu4jEncodingDetector();
+		icuDetector.setMarkLimit(65536);
 		EncodingDetector detectorChain = new CompositeEncodingDetector(Arrays.asList(
 			new HtmlEncodingDetector(),
-			new Icu4jEncodingDetector(),
+			icuDetector,
 			new UniversalEncodingDetector()
 		));
 		context.set(EncodingDetector.class, detectorChain);
