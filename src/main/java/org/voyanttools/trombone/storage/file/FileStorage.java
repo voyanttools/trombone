@@ -152,6 +152,7 @@ public class FileStorage implements Storage {
 
 	public void destroy() throws IOException {
 		getLuceneManager().closeAll();
+		getNotebookLuceneManager().closeAll();
 		if (System.getProperty("os.name").startsWith("Windows")) {
 			FileUtils.forceDeleteOnExit(storageLocation);
 		} else {
@@ -160,7 +161,7 @@ public class FileStorage implements Storage {
 	}
 
 	@Override
-	public LuceneManager getLuceneManager() throws IOException {
+	public synchronized LuceneManager getLuceneManager() throws IOException {
 		if (luceneManager==null) {
 			// file-per-corpus is now the default
 			if (parameters.getParameterValue("storage", "file-per-corpus").toLowerCase().equals("file-per-corpus")) {
@@ -193,7 +194,7 @@ public class FileStorage implements Storage {
 	}
 
 	@Override
-	public LuceneManager getNotebookLuceneManager() throws IOException {
+	public synchronized LuceneManager getNotebookLuceneManager() throws IOException {
 		if (notebookLuceneManager==null) {
 			Path path = Paths.get(storageLocation.getPath(), LUCENE_NOTEBOOK_DIRECTORY_NAME);
 			DirectoryFactory directoryFactory = new SingleDirectoryFactory(path);

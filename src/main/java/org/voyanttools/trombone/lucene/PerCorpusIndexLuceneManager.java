@@ -91,13 +91,25 @@ public class PerCorpusIndexLuceneManager extends AbstractLuceneManager {
 		luceneManager.setDirectoryReader(corpus, indexReader);
 	}
 	
-	public void close(String corpus) throws IOException {
-		getLuceneManager(corpus).close(corpus);
+	public synchronized void close(String corpus) throws IOException {
+		LuceneManager manager = indexMap.remove(corpus);
+		if (manager != null) {
+			manager.close(corpus);
+		}
 	}
 	
 	public void closeAll() throws IOException {
+		IOException firstException = null;
 		for (Map.Entry<String, LuceneManager> entry : indexMap.entrySet()) {
-			entry.getValue().close(entry.getKey());
+			try {
+				entry.getValue().close(entry.getKey());
+			} catch (IOException e) {
+				if (firstException == null) firstException = e;
+			}
+		}
+		indexMap.clear();
+		if (firstException != null) {
+			throw firstException;
 		}
 	}
 

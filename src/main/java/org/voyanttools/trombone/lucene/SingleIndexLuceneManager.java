@@ -2,14 +2,12 @@ package org.voyanttools.trombone.lucene;
 
 import java.io.IOException;
 
-import org.apache.commons.lang3.RandomStringUtils;
 import org.apache.lucene.analysis.Analyzer;
 import org.apache.lucene.document.Document;
 import org.apache.lucene.index.CorruptIndexException;
 import org.apache.lucene.index.DirectoryReader;
 import org.apache.lucene.index.IndexWriter;
 import org.apache.lucene.index.IndexWriterConfig;
-import org.apache.lucene.search.IndexSearcher;
 import org.apache.lucene.store.Directory;
 import org.apache.lucene.store.LockObtainFailedException;
 import org.voyanttools.trombone.lucene.analysis.KitchenSinkPerFieldAnalyzerWrapper;
@@ -23,9 +21,6 @@ public class SingleIndexLuceneManager extends AbstractLuceneManager {
 	private DirectoryReader directoryReader = null;
 	
 	private IndexWriter indexWriter = null;
-	
-	private IndexSearcher indexSearcher = null;
-	
 	private Analyzer analyzer;
 	
 	private Storage storage;
@@ -62,9 +57,8 @@ public class SingleIndexLuceneManager extends AbstractLuceneManager {
 		setDirectoryReader(corpus, DirectoryReader.open(writer));
 	}
 	
-	// TODO: make this block across threads so that only one writer can exist at a time
 	public synchronized IndexWriter getIndexWriter(String corpus) throws CorruptIndexException, LockObtainFailedException, IOException {
-		if (indexWriter==null) {
+		if (indexWriter==null || !indexWriter.isOpen()) {
 			indexWriter = new IndexWriter(getDirectory(corpus), new IndexWriterConfig(analyzer));
 		}
 		access();
@@ -75,19 +69,39 @@ public class SingleIndexLuceneManager extends AbstractLuceneManager {
 		return analyzer;
 	}
 	
+	@Override
 	public boolean directoryExists(String corpus) throws IOException {
 		return DirectoryReader.indexExists(getDirectory(corpus));
 	}
 
-	public void setDirectoryReader(String corpus, DirectoryReader indexReader) {
+	public synchronized void setDirectoryReader(String corpus, DirectoryReader indexReader) {
+		if (this.directoryReader != null && this.directoryReader != indexReader) {
+			try {
+				this.directoryReader.close();
+			} catch (IOException e) {
+
+			}
+		}
 		this.directoryReader = indexReader;
-		this.indexSearcher = new IndexSearcher(directoryReader);
 		access();
 	}
 
-	public void close(String corpus) throws IOException {
+	public synchronized void close(String corpus) throws IOException {
 		try {
-			getIndexWriter(corpus).close();
+			if (indexWriter != null) {
+				if (indexWriter.isOpen()) {
+					indexWriter.close();
+				}
+				indexWriter = null;
+			}
+			if (directoryReader != null) {
+				directoryReader.close();
+				directoryReader = null;
+			}
+			if (directory != null) {
+				directory.close();
+				directory = null;
+			}
 		} catch (Exception e) {
 			if (e instanceof IOException) {
 				throw e;
@@ -97,8 +111,8 @@ public class SingleIndexLuceneManager extends AbstractLuceneManager {
 		}
 	}
 	
-	public void closeAll() throws IOException {
-		close(RandomStringUtils.randomAlphabetic(10));
+	public synchronized void closeAll() throws IOException {
+		close("");
 	}
 	
 }

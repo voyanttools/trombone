@@ -67,27 +67,28 @@ public class NotebookFinder extends AbstractTool {
 			throw new IllegalArgumentException("Must provide a query parameter");
 		}
 		
-		DirectoryReader indexReader = DirectoryReader.open(storage.getNotebookLuceneManager().getIndexWriter(""));
-		IndexSearcher indexSearcher = new IndexSearcher(indexReader);
-		Analyzer analyzer = storage.getNotebookLuceneManager().getAnalyzer("");
-		SortedSetDocValuesReaderState state = new DefaultSortedSetDocValuesReaderState(indexReader);
-		
-		Query query = getFacetAwareQuery(queries, indexReader, analyzer);
-		FacetsCollector fc = new FacetsCollector();
-		TopDocs topdocs = FacetsCollector.search(indexSearcher, query, indexReader.maxDoc(), fc);
-		
-		Facets facets = new SortedSetDocValuesFacetCounts(state, fc);
-		List<FacetResult> results = facets.getAllDims(100);
-		for (FacetResult result : results) {
-			addResult(facetResults, result);
-		}
-		
-		System.out.println(query.toString());
-		System.out.println("hits: "+topdocs.scoreDocs.length);
-		
-		for (ScoreDoc sd : topdocs.scoreDocs) {
-			Document doc = indexSearcher.doc(sd.doc);
-			notebookResults.add(doc);
+		try (DirectoryReader indexReader = DirectoryReader.open(storage.getNotebookLuceneManager().getIndexWriter(""))) {
+			IndexSearcher indexSearcher = new IndexSearcher(indexReader);
+			Analyzer analyzer = storage.getNotebookLuceneManager().getAnalyzer("");
+			SortedSetDocValuesReaderState state = new DefaultSortedSetDocValuesReaderState(indexReader);
+			
+			Query query = getFacetAwareQuery(queries, indexReader, analyzer);
+			FacetsCollector fc = new FacetsCollector();
+			TopDocs topdocs = FacetsCollector.search(indexSearcher, query, indexReader.maxDoc(), fc);
+			
+			Facets facets = new SortedSetDocValuesFacetCounts(state, fc);
+			List<FacetResult> results = facets.getAllDims(100);
+			for (FacetResult result : results) {
+				addResult(facetResults, result);
+			}
+			
+			System.out.println(query.toString());
+			System.out.println("hits: "+topdocs.scoreDocs.length);
+			
+			for (ScoreDoc sd : topdocs.scoreDocs) {
+				Document doc = indexSearcher.doc(sd.doc);
+				notebookResults.add(doc);
+			}
 		}
 	}
 	

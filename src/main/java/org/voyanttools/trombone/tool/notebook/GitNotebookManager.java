@@ -16,6 +16,7 @@ import java.util.Map.Entry;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -513,42 +514,46 @@ public class GitNotebookManager extends AbstractTool {
 	}
 	
 	private void indexNotebooks(List<StoredNotebookSource> notebooks, boolean useExecutor) throws IOException {
-		IndexWriter indexWriter = storage.getNotebookLuceneManager().getIndexWriter(""); // note: do not close the indexWriter
+		IndexWriter indexWriter = storage.getNotebookLuceneManager().getIndexWriter("");
 		try (DirectoryReader indexReader = DirectoryReader.open(indexWriter)) {
 			
 			IndexSearcher indexSearcher = new IndexSearcher(indexReader);
-			
-			int processors = Runtime.getRuntime().availableProcessors();
-			ExecutorService executor;
-			
-			executor = Executors.newFixedThreadPool(processors);
+
 			for (StoredNotebookSource notebook : notebooks) {
 				Runnable worker = new NotebookIndexer(indexWriter, indexSearcher, notebook.getNotebookId(), notebook.getNotebookContents(), notebook.getNotebookMetadata());
 				if (!useExecutor) {
 					worker.run();
 				} else {
+					int processors = Runtime.getRuntime().availableProcessors();
+					ExecutorService executor = Executors.newFixedThreadPool(processors);
 					try {
 						executor.execute(worker);
-					} catch (Exception e) {
-						System.out.println(e);
+					} finally {
 						executor.shutdown();
-						throw e;
-					}
+						try {
+							if (!executor.awaitTermination(60, TimeUnit.SECONDS)) {
+								executor.shutdownNow();
+							}
+						} catch (InterruptedException e) {
+							executor.shutdownNow();
+							Thread.currentThread().interrupt();
+							throw new IOException("Indexing interrupted before completion", e);
+						}
+					}		
 				}
 			}
-			executor.shutdown();
 			
 			try {
 				indexWriter.commit();
 			} catch (IOException e) {
-				indexWriter.close();
+				storage.getNotebookLuceneManager().closeAll();
 				throw e;
 			}
 		}
 	}
 	
 	private void removeNotebookFromIndex(String notebookId) throws IOException {
-		IndexWriter indexWriter = storage.getNotebookLuceneManager().getIndexWriter(""); // note: do not close the indexWriter
+		IndexWriter indexWriter = storage.getNotebookLuceneManager().getIndexWriter("");
 		try (DirectoryReader indexReader = DirectoryReader.open(indexWriter)) {
 			
 			IndexSearcher indexSearcher = new IndexSearcher(indexReader);
