@@ -229,7 +229,7 @@ public class GitNotebookManager extends AbstractTool {
 							}
 						}
 					}
-					indexNotebooks(notebookSources, false);
+					indexNotebooks(notebookSources, false); // TODO should use executor for this
 				}
 			} catch (Exception e) {
 				setError(e.toString());
@@ -519,27 +519,34 @@ public class GitNotebookManager extends AbstractTool {
 			
 			IndexSearcher indexSearcher = new IndexSearcher(indexReader);
 
-			for (StoredNotebookSource notebook : notebooks) {
-				Runnable worker = new NotebookIndexer(indexWriter, indexSearcher, notebook.getNotebookId(), notebook.getNotebookContents(), notebook.getNotebookMetadata());
-				if (!useExecutor) {
-					worker.run();
-				} else {
-					int processors = Runtime.getRuntime().availableProcessors();
-					ExecutorService executor = Executors.newFixedThreadPool(processors);
+			ExecutorService executor = null;
+			if (useExecutor) {
+				int processors = Runtime.getRuntime().availableProcessors();
+				executor = Executors.newFixedThreadPool(processors);
+			}
+
+			try {
+				for (StoredNotebookSource notebook : notebooks) {
+					Runnable worker = new NotebookIndexer(indexWriter, indexSearcher, notebook.getNotebookId(), notebook.getNotebookContents(), notebook.getNotebookMetadata());
+					if (executor == null) {
+						worker.run();
+					} else {
+						executor.execute(worker);	
+					}
+				}
+			} finally {
+				if (executor != null) {
+					executor.shutdown();
 					try {
-						executor.execute(worker);
-					} finally {
-						executor.shutdown();
-						try {
-							if (!executor.awaitTermination(60, TimeUnit.SECONDS)) {
-								executor.shutdownNow();
-							}
-						} catch (InterruptedException e) {
+						long waitTime = Math.min(60, notebooks.size()); // one minute per notebook, max 1 hour
+						if (!executor.awaitTermination(waitTime, TimeUnit.MINUTES)) {
 							executor.shutdownNow();
-							Thread.currentThread().interrupt();
-							throw new IOException("Indexing interrupted before completion", e);
 						}
-					}		
+					} catch (InterruptedException e) {
+						executor.shutdownNow();
+						Thread.currentThread().interrupt();
+						throw new IOException("Indexing interrupted before completion", e);
+					}
 				}
 			}
 			
