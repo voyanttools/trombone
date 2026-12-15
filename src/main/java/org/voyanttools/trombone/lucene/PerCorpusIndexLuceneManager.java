@@ -98,7 +98,7 @@ public class PerCorpusIndexLuceneManager extends AbstractLuceneManager {
 		}
 	}
 	
-	public void closeAll() throws IOException {
+	public synchronized void closeAll() throws IOException {
 		IOException firstException = null;
 		for (Map.Entry<String, LuceneManager> entry : indexMap.entrySet()) {
 			try {
