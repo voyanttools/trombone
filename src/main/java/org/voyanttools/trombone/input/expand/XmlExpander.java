@@ -96,9 +96,19 @@ class XmlExpander implements Expander {
 	private StoredDocumentSourceStorage storedDocumentSourceStorage;
 
 	/**
-	 * the Transformer used to produce XML output from nodes
+	 * Creates a Transformer to produce XML output from nodes. A Transformer is not thread-safe and
+	 * documents are read in parallel, so each document needs its own.
 	 */
-	private Transformer transformer;
+	private static Transformer newTransformer() {
+		try {
+			Transformer transformer = TransformerFactory.newInstance().newTransformer();
+			transformer.setOutputProperty(OutputKeys.OMIT_XML_DECLARATION, "no");
+			transformer.setOutputProperty(OutputKeys.INDENT, "yes");
+			return transformer;
+		} catch (TransformerConfigurationException e) {
+			throw new IllegalStateException("Unable to create XML transformer.", e);
+		}
+	}
 
 	/**
 	 * Create a new instance of this expander (this should only be done by
@@ -114,14 +124,6 @@ class XmlExpander implements Expander {
 			FlexibleParameters parameters) {
 		this.storedDocumentSourceStorage = storedDocumentSourceStorage;
 		this.parameters = parameters;
-		try {
-			transformer = TransformerFactory.newInstance().newTransformer();
-		} catch (TransformerConfigurationException e) {
-			throw new IllegalStateException(
-					"Unable to create XML transformer.", e);
-		}
-		transformer.setOutputProperty(OutputKeys.OMIT_XML_DECLARATION, "no");
-		transformer.setOutputProperty(OutputKeys.INDENT, "yes");
 	}
 
 	/*
@@ -447,7 +449,7 @@ class XmlExpander implements Expander {
 		StringWriter sw = new StringWriter(); // no need to close
 		Result streamResult = new StreamResult(sw);
 		try {
-			transformer.transform(new DOMSource(nodeInputSource.node), streamResult);
+			newTransformer().transform(new DOMSource(nodeInputSource.node), streamResult);
 		} catch (TransformerException e) {
 			throw new IOException("Unable to transform node from stored document: "+nodeInputSource.documentMetadata);
 		}

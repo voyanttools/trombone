@@ -55,7 +55,6 @@ import javax.xml.transform.stream.StreamSource;
 import javax.xml.xpath.XPath;
 import javax.xml.xpath.XPathConstants;
 import javax.xml.xpath.XPathExpressionException;
-import javax.xml.xpath.XPathFactory;
 
 import org.apache.commons.codec.digest.DigestUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -87,27 +86,33 @@ public class XmlExtractor implements Extractor, Serializable {
 	private FlexibleParameters parameters;
 	
 	/**
-	 * the Transformer used to produce XML output from nodes
+	 * Creates an XPath from its own Saxon factory: documents are read in parallel, and with a shared
+	 * factory their text can be lost or end up in another document.
 	 */
-	private Transformer transformer;
-	
-	private XPathFactory xpathFactory;
+	private static XPath newXPath() {
+		return new XPathFactoryImpl().newXPath();
+	}
+
+	/**
+	 * Creates a Transformer to produce XML output from nodes. A Transformer is not thread-safe and
+	 * documents are read in parallel, so each document needs its own.
+	 */
+	private static Transformer newTransformer() {
+		try {
+			Transformer transformer = TransformerFactory.newInstance().newTransformer();
+			transformer.setOutputProperty(OutputKeys.OMIT_XML_DECLARATION, "no");
+			transformer.setOutputProperty(OutputKeys.INDENT, "yes");
+			return transformer;
+		} catch (TransformerConfigurationException e) {
+			throw new IllegalStateException("Unable to create XML transformer.", e);
+		}
+	}
 
 	public XmlExtractor(
 			StoredDocumentSourceStorage storedDocumentSourceStorage,
 			FlexibleParameters parameters) {
 		this.storedDocumentSourceStorage = storedDocumentSourceStorage;
 		this.parameters = parameters;
-		try {
-			transformer = TransformerFactory.newInstance().newTransformer();
-		} catch (TransformerConfigurationException e) {
-			throw new IllegalStateException(
-					"Unable to create XML transformer.", e);
-		}
-		transformer.setOutputProperty(OutputKeys.OMIT_XML_DECLARATION, "no");
-		transformer.setOutputProperty(OutputKeys.INDENT, "yes");
-		
-		xpathFactory = new XPathFactoryImpl();
 		
 		// for some reason XPathAPI doesn't work properly with the default
 		// XPathFactory, so we'll use Saxon
@@ -234,7 +239,6 @@ public class XmlExtractor implements Extractor, Serializable {
 				this.metadata.setDocumentFormat(DocumentFormat.XML);
 			}
 			this.localParameters = localParameters;
-			transformer.setOutputProperty(OutputKeys.ENCODING, this.metadata.getEncoding());
 		}
 
 		@Override
@@ -354,7 +358,7 @@ public class XmlExtractor implements Extractor, Serializable {
 			String xmlContentXpath = localParameters.getParameterValue("xmlContentXpath","/");
 			
 			NodeList nodeList;
-			XPath xpath = xpathFactory.newXPath();
+			XPath xpath = newXPath();
 			try {
 				nodeList = (NodeList) xpath.evaluate(xmlContentXpath, doc.getDocumentElement(), XPathConstants.NODESET);
 				if (nodeList.getLength()==0) {
@@ -384,6 +388,8 @@ public class XmlExtractor implements Extractor, Serializable {
 			Result streamResult = new StreamResult(sw);
 			try {
 				DOMSource domSource = new DOMSource(newParentNode);
+				Transformer transformer = newTransformer();
+				transformer.setOutputProperty(OutputKeys.ENCODING, metadata.getEncoding());
 				transformer.transform(domSource, streamResult);
 			} catch (TransformerException e) {
 				throw new IOException(
@@ -413,7 +419,7 @@ public class XmlExtractor implements Extractor, Serializable {
 			String[] strings = new String[0];
 			if (xpathString.isEmpty()==false) {
 				Set<String> values = new HashSet<String>();
-				XPath xpath = xpathFactory.newXPath();
+				XPath xpath = newXPath();
 				NodeList nodeList;
 				try {
 					// this is awful to have to specify the return type, this should probably use a different library
