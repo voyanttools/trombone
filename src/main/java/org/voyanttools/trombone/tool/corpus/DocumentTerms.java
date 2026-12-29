@@ -41,7 +41,6 @@ import org.apache.lucene.util.Bits;
 import org.apache.lucene.util.BytesRef;
 import org.voyanttools.trombone.lucene.CorpusMapper;
 import org.voyanttools.trombone.model.Corpus;
-import org.voyanttools.trombone.model.CorpusAccess;
 import org.voyanttools.trombone.model.CorpusAccessException;
 import org.voyanttools.trombone.model.CorpusTermMinimal;
 import org.voyanttools.trombone.model.CorpusTermMinimalsDB;
@@ -121,12 +120,13 @@ public class DocumentTerms extends AbstractTerms implements Iterable<DocumentTer
 	
 	@Override
 	public float getVersion() {
-		return super.getVersion()+10;
+		return super.getVersion()+11;
 	}
 
 	@Override
 	protected void runQueries(CorpusMapper corpusMapper, Keywords stopwords, String[] queries) throws IOException {
 		
+		int block = isLimitedAccess(corpusMapper) ? LIMITED_ACCESS_BLOCK : 1;
 		Map<String, SpanQuery> queriesMap = getCategoriesAwareSpanQueryMap(corpusMapper, queries);
 	
 		Corpus corpus = corpusMapper.getCorpus();
@@ -168,7 +168,7 @@ public class DocumentTerms extends AbstractTerms implements Iterable<DocumentTer
 					int freq = positionsList.size();
 					int[] positions = new int[positionsList.size()];
 					for (int i=0; i<positions.length; i++) {
-						positions[i] = positionsList.get(i);
+						positions[i] = positionsList.get(i)/block*block;
 					}
 					int documentPosition = entry.getKey();
 					String docId = corpusMapper.getDocumentIdFromDocumentPosition(documentPosition);
@@ -197,6 +197,7 @@ public class DocumentTerms extends AbstractTerms implements Iterable<DocumentTer
 
 	
 	private void runAllTermsFromDocumentTermVectors(CorpusMapper corpusMapper, Keywords stopwords) throws IOException {
+		int block = isLimitedAccess(corpusMapper) ? LIMITED_ACCESS_BLOCK : 1;
 		int size = start+limit;
 		FlexibleQueue<DocumentTerm> queue = new FlexibleQueue<DocumentTerm>(comparator, size);
 		LeafReader reader = corpusMapper.getLeafReader();
@@ -240,7 +241,7 @@ public class DocumentTerms extends AbstractTerms implements Iterable<DocumentTer
 								positions = new int[freq];
 								offsets = new int[freq];
 								for (int i=0; i<freq; i++) {
-									positions[i] = postingsEnum.nextPosition();
+									positions[i] = postingsEnum.nextPosition()/block*block;
 									offsets[i] = postingsEnum.startOffset();
 								}
 							}
@@ -271,8 +272,7 @@ public class DocumentTerms extends AbstractTerms implements Iterable<DocumentTer
 	protected void runAllTerms(CorpusMapper corpusMapper, Keywords stopwords) throws IOException {
 		// don't allow non-consumptive access to all terms if we need positions or offsets
 		if (parameters.getParameterBooleanValue("withPositions") || parameters.getParameterBooleanValue("withOffsets")) {
-			CorpusAccess corpusAccess = corpusMapper.getCorpus().getValidatedCorpusAccess(parameters);
-			if (corpusAccess==CorpusAccess.NONCONSUMPTIVE || corpusAccess==CorpusAccess.NONE) {
+			if (isLimitedAccess(corpusMapper)) {
 				throw new CorpusAccessException("This is requesting data that's incompatible with the limited access of this corpus.");
 			}
 		}
