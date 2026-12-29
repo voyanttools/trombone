@@ -182,16 +182,19 @@ public class XmlExtractor implements Extractor, Serializable {
 			}
 		}
 		
-		String[] relevantParameters = new String[]{"xmlContentXpath","xmlTitleXpath","xmlAuthorXpath","xmlPubPlaceXpath","xmlPublisherXpath","xmlPubDateXpath","xmlKeywordXpath","xmlCollectionXpath","xmlExtraMetadataXpath"};
+		String[] relevantParameters = new String[]{"xmlContentXpath","xmlTitleXpath","xmlAuthorXpath","xmlPubPlaceXpath","xmlPublisherXpath","xmlPubDateXpath","xmlKeywordXpath","xmlCollectionXpath","xmlExtraMetadataXpath","xmlExtractorTemplate","language"};
 		StringBuilder parametersBuilder = new StringBuilder();
 		for (String p : relevantParameters) {
-			if (localParameters.getParameterValue(p, "").isEmpty()==false) {
-				parametersBuilder.append(p);
+			if (localParameters.containsKey(p)) {
+				parametersBuilder.append(p).append('\n');
 				for (String s : localParameters.getParameterValues(p)) {
-					parametersBuilder.append(s);
+					parametersBuilder.append(s).append('\n');
 				}
 			}
 		}
+		// what the stored result also depends on, but that isn't (only) set by parameters
+		DocumentMetadata sourceMetadata = storedDocumentSource.getMetadata();
+		parametersBuilder.append(sourceMetadata.getDocumentFormat()).append('\n').append(sourceMetadata.getEncoding()).append('\n');
 		
 		/* This was skipped, but we probably need to extract anyway to strip XML comments, detect language, etc.
 		 * 
@@ -201,7 +204,7 @@ public class XmlExtractor implements Extractor, Serializable {
 		}
 		*/
 		
-		return new ExtractableXmlInputSource(DigestUtils.md5Hex(storedDocumentSource.getId()+relevantParameters+String.valueOf(serialVersionUID)), storedDocumentSource, localParameters);
+		return new ExtractableXmlInputSource(DigestUtils.md5Hex(storedDocumentSource.getId()+parametersBuilder+String.valueOf(serialVersionUID)), storedDocumentSource, localParameters);
 	}
 
 	private class ExtractableXmlInputSource implements InputSource {

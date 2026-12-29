@@ -28,6 +28,7 @@ import java.nio.charset.Charset;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -117,6 +118,13 @@ public class LuceneIndexer implements Indexer {
 			ids.add(storedDocumentSource.getId());
 		}
 		String corpusId = storage.storeStrings(ids, Storage.Location.object);
+		
+		// a corpus with a password gets an ID of its own, otherwise it would share the ID (and the access) of any
+		// other corpus with the same documents; this needs to happen before indexing for "file-per-corpus" storage
+		if (parameters.getParameterValue("adminPassword", "").trim().isEmpty()==false || parameters.getParameterValue("accessPassword", "").trim().isEmpty()==false) {
+			corpusId = DigestUtils.md5Hex(corpusId+UUID.randomUUID().toString());
+			storage.storeStrings(ids, corpusId, Storage.Location.object);
+		}
 		
 		// determine if we need to modify the Lucene index
 		Collection<StoredDocumentSource> storedDocumentSourceForLucene = new ArrayList<StoredDocumentSource>();
