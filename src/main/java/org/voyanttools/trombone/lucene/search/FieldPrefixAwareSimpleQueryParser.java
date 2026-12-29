@@ -5,6 +5,7 @@ package org.voyanttools.trombone.lucene.search;
 
 
 import java.io.IOException;
+import java.text.Normalizer;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
@@ -29,6 +30,7 @@ import org.apache.lucene.search.spans.SpanMultiTermQueryWrapper;
 import org.apache.lucene.search.spans.SpanOrQuery;
 import org.apache.lucene.search.spans.SpanQuery;
 import org.apache.lucene.search.spans.SpanTermQuery;
+import org.voyanttools.trombone.input.index.LuceneIndexer;
 import org.voyanttools.trombone.model.TokenType;
 
 /**
@@ -119,12 +121,26 @@ public class FieldPrefixAwareSimpleQueryParser extends SimpleQueryParser {
 	
 	@Override
 	public Query parse(String queryText) {
+			queryText = normalize(queryText);
 			// hack to support prefixes in phrases – put the prefix within the quotes
 			String modifiedQueryText = queryText.replaceAll("\\b(\\w+):\"","\"$1:");
 //			if (defaultPrefix.equals(DEFAULT_TOKENTYPE.name())==false) {
 //				
 //			}
 			return super.parse(modifiedQueryText);
+	}
+	
+	/**
+	 * Only the text of documents is normalized during indexing, not metadata fields (like title:value).
+	 */
+	private String normalize(String queryText) {
+		boolean isText = defaultPrefix!=null && (defaultPrefix.equals(TokenType.lexical.name()) || defaultPrefix.equals(TokenType.lemma.name()));
+		if (!isText || queryText.contains(PREFIX_SEPARATOR) || Normalizer.isNormalized(queryText, Normalizer.Form.NFC)) {return queryText;}
+		try {
+			return LuceneIndexer.isNormalized(reader) ? Normalizer.normalize(queryText, Normalizer.Form.NFC) : queryText;
+		} catch (IOException e) {
+			throw new IllegalStateException("Unable to read index for query: "+queryText, e);
+		}
 	}
 	
 	@Override

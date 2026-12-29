@@ -32,17 +32,10 @@ public class LemmaAnalyzer extends LexicalAnalyzer {
 	protected Reader initReader(String fieldName, Reader reader) {
 
 		if (fieldName.equals(TokenType.lemma.name())) {
-			reader = initReader(reader);
+			return initReader(reader);
 		}
-		else {
-			parameters.clear();
-		}
-
-		try {
-			return new HTMLCharFilter(reader);
-		} catch (IOException e) {
-			throw new RuntimeException(e);
-		}
+		parameters.clear();
+		return stripTags(reader);
 	}
 
 	@Override

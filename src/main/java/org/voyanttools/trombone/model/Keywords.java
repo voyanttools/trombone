@@ -35,6 +35,7 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -67,6 +68,7 @@ public class Keywords {
 	private static String COMMENT = "#";
 	
 	private Set<String> keywords;
+	private Set<String> normalizedKeywords = new HashSet<String>(); // terms are in NFC, unless the index is older
 
 	/**
 	 * 
@@ -76,7 +78,7 @@ public class Keywords {
 	}
 	
 	public boolean isKeyword(String keyword) {
-		return keywords.contains(keyword);
+		return keywords.contains(keyword) || normalizedKeywords.contains(keyword);
 	}
 	
 	public boolean isEmpty() {
@@ -166,10 +168,10 @@ public class Keywords {
 			}
 			else { // individual term, so let's add it
 				if (ensureLowercase) {
-					keywords.add(ref.toLowerCase());
-				} else {
-					keywords.add(ref);
+					ref = ref.toLowerCase();
 				}
+				keywords.add(ref);
+				normalizedKeywords.add(Normalizer.normalize(ref, Normalizer.Form.NFC));
 			}
 		}
 	}
@@ -194,6 +196,7 @@ public class Keywords {
 		for (String keyword : keywords) {
 			if (keyword.trim().startsWith(COMMENT)==false) {
 				this.keywords.add(keyword.trim());
+				normalizedKeywords.add(Normalizer.normalize(keyword.trim(), Normalizer.Form.NFC));
 			}
 		}
 	}
