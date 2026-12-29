@@ -89,4 +89,32 @@ public class CategoriesTest {
 		
 	}
 
+	/**
+	 * British spellings should count in the English lists as their American equivalents do.
+	 */
+	@Test
+	public void testBritishSpellings() throws IOException {
+		String american = "honor honor favorite favorable honorable rumor dishonor skepticism";
+		String british = "honour honour favourite favourable honourable rumour dishonour scepticism";
+		for (Storage storage : TestHelper.getDefaultTestStorages()) {
+			for (String text : new String[] {american, british}) {
+				assertEquals(text, 5, getCategoryFrequency(storage, text, "@positive"));
+				assertEquals(text, 3, getCategoryFrequency(storage, text, "@negative"));
+			}
+		}
+	}
+
+	private int getCategoryFrequency(Storage storage, String text, String category) throws IOException {
+		FlexibleParameters parameters = new FlexibleParameters(new String[]{"string="+text, "categories=en", "query="+category});
+		Corpus corpus = CorpusManager.getCorpus(storage, parameters);
+		parameters.setParameter("corpus", corpus.getId());
+		CorpusTerms corpusTerms = new CorpusTerms(storage, parameters);
+		corpusTerms.run();
+		int frequency = 0;
+		for (CorpusTerm term : corpusTerms) {
+			frequency += term.getRawFrequency();
+		}
+		return frequency;
+	}
+
 }
