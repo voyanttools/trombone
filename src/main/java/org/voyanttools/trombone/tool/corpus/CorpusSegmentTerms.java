@@ -66,6 +66,7 @@ public class CorpusSegmentTerms extends AbstractCorpusTool {
 	 */
 	@Override
 	public void run(CorpusMapper corpusMapper) throws IOException {
+		boolean isLimitedAccess = isLimitedAccess(corpusMapper);
 		int segments = parameters.getParameterIntValue("segments", corpusMapper.getCorpus().size());
 		int corpusTokensCount = corpusMapper.getCorpus().getTokensCount(TokenType.lexical);
 		int[] documentTokensCounts = corpusMapper.getCorpus().getTokensCounts(TokenType.lexical);
@@ -83,7 +84,11 @@ public class CorpusSegmentTerms extends AbstractCorpusTool {
 			int docUnits = (int) (((float) documentTokensCounts[i])*segments)/corpusTokensCount;
 			if (docUnits<1) {docUnits=1;}
 			int size = (int) ((float) documentTokens.size())/docUnits;
-			List<List<DocumentToken>> tokensUnits = ListUtils.partition(documentTokens, size+1);
+			int unitSize = size+1;
+			if (isLimitedAccess) { // whole blocks only
+				unitSize = (unitSize+LIMITED_ACCESS_BLOCK-1)/LIMITED_ACCESS_BLOCK*LIMITED_ACCESS_BLOCK;
+			}
+			List<List<DocumentToken>> tokensUnits = ListUtils.partition(documentTokens, unitSize);
 			for (List<DocumentToken> tokensUnit : tokensUnits) {
 				System.out.println(documentTokens.size()+" "+tokensUnit.size()+" "+size);
 				Map<String, AtomicInteger> unitFreqs = new HashMap<String, AtomicInteger>();

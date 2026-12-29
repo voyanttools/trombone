@@ -67,6 +67,17 @@ public abstract class AbstractCorpusTool extends AbstractTool {
 		return new CorpusMapper(storage, corpus);
 	}
 	
+	/**
+	 * With limited access, the place of words is only given to the nearest block of this many words, since the text
+	 * could otherwise be put back together from the places of its words.
+	 */
+	protected static final int LIMITED_ACCESS_BLOCK = 100;
+
+	protected boolean isLimitedAccess(CorpusMapper corpusMapper) throws IOException {
+		CorpusAccess corpusAccess = corpusMapper.getCorpus().getValidatedCorpusAccess(parameters);
+		return corpusAccess==CorpusAccess.NONCONSUMPTIVE || corpusAccess==CorpusAccess.NONE;
+	}
+
 	protected List<String> getCorpusStoredDocumentIdsFromParameters(Corpus corpus) throws IOException {
 		
 		List<String> ids = new ArrayList<String>();

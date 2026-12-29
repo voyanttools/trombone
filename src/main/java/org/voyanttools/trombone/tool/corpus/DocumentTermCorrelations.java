@@ -115,6 +115,7 @@ public class DocumentTermCorrelations extends AbstractTerms {
 		FlexibleParameters params = new FlexibleParameters();
 		params.setParameter("withDistributions", "relative");
 		params.setParameter("minRawFreq", 2);
+		params.setParameter("password", parameters.getParameterValue("password", "")); // access determines how precise positions are
 //		params.setParameter("perDocLimit", limit); // TODO consider setting perDocLimit instead of using max time limit
 		if (id!=null) {params.setParameter("docId", id);}
 		return new DocumentTerms(storage, params);
