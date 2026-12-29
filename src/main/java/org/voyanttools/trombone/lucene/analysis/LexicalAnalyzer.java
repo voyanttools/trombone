@@ -34,6 +34,7 @@ import org.apache.lucene.analysis.cn.smart.HMMChineseTokenizer;
 import org.apache.lucene.analysis.core.LowerCaseFilter;
 import org.apache.lucene.analysis.core.LowerCaseTokenizer;
 import org.apache.lucene.analysis.core.UnicodeWhitespaceTokenizer;
+import org.apache.lucene.analysis.icu.ICUNormalizer2CharFilter;
 import org.apache.lucene.analysis.icu.segmentation.ICUTokenizer;
 import org.apache.lucene.analysis.miscellaneous.WordDelimiterFilter;
 import org.apache.commons.io.IOUtils;
@@ -41,6 +42,8 @@ import org.voyanttools.trombone.lucene.analysis.el.GreekCustomFilter;
 import org.voyanttools.trombone.lucene.analysis.icu.TromboneICUTokenizerConfig;
 import org.voyanttools.trombone.model.TokenType;
 import org.voyanttools.trombone.util.FlexibleParameters;
+
+import com.ibm.icu.text.Normalizer2;
 
 
 /**
@@ -56,12 +59,13 @@ public class LexicalAnalyzer extends Analyzer {
 	protected Reader initReader(String fieldName, Reader reader) {
 
 		if (fieldName.equals(TokenType.lexical.name())) {
-			reader = initReader(reader);
+			return initReader(reader);
 		}
-		else {
-			parameters.clear();
-		}
-
+		parameters.clear();
+		return stripTags(reader);
+	}
+	
+	protected Reader stripTags(Reader reader) {
 		try {
 			return new HTMLCharFilter(reader);
 		} catch (IOException e) {
@@ -80,6 +84,7 @@ public class LexicalAnalyzer extends Analyzer {
 		 * the tokenizer is too aggressive and we want to allow the user
 		 * to do segmentation. */
 
+		boolean isNormalize = false;
 		String text;
 		try {
 			// TODO test if charset needs to be specified
@@ -94,12 +99,16 @@ public class LexicalAnalyzer extends Analyzer {
 			if (parameters.containsKey("language")) {
 				lang = parameters.getParameterValue("language");
 			}
+			isNormalize = parameters.getParameterValue("normalization", "").equals("nfc");
 			text  = text.substring(0, start);
 		}
 		else {
 			parameters.clear();
 		}
-		return new StringReader(text);
+		reader = stripTags(new StringReader(text));
+		// a char filter (rather than normalizing the string) so that offsets still point into the stored text,
+		// and after the tags are stripped so that character references are normalized too
+		return isNormalize ? new ICUNormalizer2CharFilter(reader, Normalizer2.getNFCInstance()) : reader;
 		
 	}
 	

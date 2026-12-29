@@ -27,6 +27,7 @@ import java.io.StringWriter;
 import java.nio.charset.Charset;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -78,14 +79,23 @@ import org.voyanttools.trombone.util.TextUtils;
  */
 public class LuceneIndexer implements Indexer {
 	
-	private static int VERSION = 4; // helpful for setting unique version of
+	private static int VERSION = 5; // helpful for setting unique version of
 	// document based not only on Lucene version but also this code,
 	// the actual number doesn't matter but will usually just
-	// increment to uniqueness
+	// increment to uniqueness (as of version 5 the text is indexed in Unicode NFC)
 
 	
 	private Storage storage;
 	private FlexibleParameters parameters;
+
+	/**
+	 * Determine if the text in this index is in Unicode NFC (which isn't the case for indexes created before version 5).
+	 */
+	public static boolean isNormalized(IndexReader reader) throws IOException {
+		if (reader==null || reader.maxDoc()==0) {return false;}
+		String version = reader.document(0, Collections.singleton("version")).get("version");
+		return version!=null && Integer.parseInt(version.substring(version.lastIndexOf('-')+1))>=5;
+	}
 
 	public LuceneIndexer(Storage storage, FlexibleParameters parameters) {
 		this.storage = storage;
@@ -451,6 +461,7 @@ public class LuceneIndexer implements Indexer {
 				if (parameters.getParameterValue("tokenization", "").isEmpty()==false) {
 					p.setParameter("tokenization", parameters.getParameterValue("tokenization"));
 				}
+				p.setParameter("normalization", "nfc");
 				document.add(new Field("lexical", getString() + "<!-- "+ p.getAsQueryString()+" -->", ft));
 //				System.err.println(id+": "+getString());
 				
