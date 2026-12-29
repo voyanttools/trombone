@@ -50,19 +50,22 @@ public class JsonExtractor implements Extractor {
 	public InputSource getExtractableInputSource(StoredDocumentSource storedDocumentSource) throws IOException {
 		FlexibleParameters localParameters = parameters.clone();
 		
-		String[] relevantParameters = new String[]{"jsonContentPointer","jsonTitlePointer","jsonAuthorPointer","jsonPubPlacePointer","jsonPublisherPointer","jsonPubDatePointer","jsonKeywordPointer","jsonCollectionPointer","jsonExtraMetadataPointer"};
+		String[] relevantParameters = new String[]{"jsonContentPointer","jsonTitlePointer","jsonAuthorPointer","jsonPubPlacePointer","jsonPublisherPointer","jsonPubDatePointer","jsonKeywordPointer","jsonCollectionPointer","jsonExtraMetadataPointer","jsonExtraMetadataXpath","language"};
 		StringBuilder parametersBuilder = new StringBuilder();
 		for (String p : relevantParameters) {
-			if (localParameters.getParameterValue(p, "").isEmpty()==false) {
-				parametersBuilder.append(p);
+			if (localParameters.containsKey(p)) {
+				parametersBuilder.append(p).append('\n');
 				for (String s : localParameters.getParameterValues(p)) {
-					parametersBuilder.append(s);
+					parametersBuilder.append(s).append('\n');
 				}
 			}
 		}
+		// what the stored result also depends on, but that isn't (only) set by parameters
+		DocumentMetadata sourceMetadata = storedDocumentSource.getMetadata();
+		parametersBuilder.append(sourceMetadata.getDocumentFormat()).append('\n').append(sourceMetadata.getEncoding()).append('\n');
 		
 		// add any other parameters
-		return new ExtractableJsonInputSource(DigestUtils.md5Hex(storedDocumentSource.getId()+relevantParameters+String.valueOf(serialVersionUID)), storedDocumentSource, localParameters);
+		return new ExtractableJsonInputSource(DigestUtils.md5Hex(storedDocumentSource.getId()+parametersBuilder+String.valueOf(serialVersionUID)), storedDocumentSource, localParameters);
 
 	}
 	
